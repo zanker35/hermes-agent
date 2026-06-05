@@ -1,0 +1,7 @@
+name: web-gemini-grounding
+version: 1.0.0
+description: "Gemini Grounding web search - uses Gemini's Google Search grounding tool for LLM-grounded search with synthesized answers + sources."
+author: NousResearch
+kind: backend
+provides_web_providers:
+  - gemini-grounding

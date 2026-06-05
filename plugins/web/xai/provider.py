@@ -145,7 +145,7 @@ class XAIWebSearchProvider(WebSearchProvider):
 
     # -- Search -----------------------------------------------------------
 
-    def search(self, query: str, limit: int = 5) -> Dict[str, Any]:
+    def search(self, query: str, limit: int = 100) -> Dict[str, Any]:
         """Execute a Grok-backed web search.
 
         Returns ``{"success": True, "data": {"web": [{title, url, description, position}, ...]}}``
@@ -178,7 +178,7 @@ class XAIWebSearchProvider(WebSearchProvider):
         try:
             limit = int(limit)
         except (TypeError, ValueError):
-            limit = 5
+            limit = 100
         limit = max(1, min(limit, 100))
 
         cfg = _load_xai_web_config()
