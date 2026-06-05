@@ -20,8 +20,26 @@ set -eu
 HERMES_HOME="${HERMES_HOME:-/opt/data}"
 INSTALL_DIR="/opt/hermes"
 
-# Drop to hermes via s6-setuidgid, but skip it when already non-root.
-as_hermes() { [ "$(id -u)" = 0 ] || { "$@"; return; }; s6-setuidgid hermes "$@"; }
+# Drop to hermes, but skip privilege drop when already non-root.
+run_as_hermes() {
+    if [ "$(id -u)" != 0 ]; then
+        "$@"
+        return
+    fi
+
+    if command -v s6-setuidgid >/dev/null 2>&1; then
+        exec_cmd="s6-setuidgid"
+    elif [ -x /command/s6-setuidgid ]; then
+        exec_cmd="/command/s6-setuidgid"
+    elif command -v gosu >/dev/null 2>&1; then
+        exec_cmd="gosu"
+    else
+        echo "[stage2] error: neither s6-setuidgid nor gosu is available" >&2
+        exit 127
+    fi
+
+    "$exec_cmd" hermes "$@"
+}
 
 # --- Reject the unsupported `docker run --user <uid>:<gid>` start ---
 # Detect the case where the container was launched with `--user` pinned to an
@@ -331,13 +349,13 @@ if [ -f "$HERMES_HOME/config.yaml" ]; then
 fi
 
 # --- Seed directory structure as hermes user ---
-# Run as hermes via s6-setuidgid so dirs end up owned correctly (matters
-# under rootless Podman where chown back to root would fail).
+# Run as hermes so dirs end up owned correctly (matters under rootless
+# Podman where chown back to root would fail).
 #
 # Use direct `mkdir -p` invocation (no `sh -c "..."` wrapper) so the
 # shell isn't a second interpreter — defends against $HERMES_HOME values
 # containing shell metacharacters. PR #30136 review item O2.
-as_hermes mkdir -p \
+run_as_hermes mkdir -p \
     "$HERMES_HOME/backups" \
     "$HERMES_HOME/cron" \
     "$HERMES_HOME/sessions" \
@@ -382,7 +400,7 @@ seed_one() {
         if refuse_symlinked_path "seed" "$HERMES_HOME/$dest"; then
             :
         else
-            as_hermes cp "$INSTALL_DIR/$src" "$HERMES_HOME/$dest"
+            run_as_hermes cp "$INSTALL_DIR/$src" "$HERMES_HOME/$dest"
         fi
     fi
 }
@@ -409,7 +427,7 @@ fi
 # after first-boot seeding and before supervised gateway services start.
 # Set HERMES_SKIP_CONFIG_MIGRATION=1 for controlled/manual migrations.
 if [ -f "$HERMES_HOME/config.yaml" ]; then
-    s6-setuidgid hermes "$INSTALL_DIR/.venv/bin/python" "$INSTALL_DIR/scripts/docker_config_migrate.py" \
+    run_as_hermes "$INSTALL_DIR/.venv/bin/python" "$INSTALL_DIR/scripts/docker_config_migrate.py" \
         || echo "[stage2] Warning: docker_config_migrate.py failed; continuing"
 fi
 
@@ -469,7 +487,7 @@ fi
 # the python binary's own bin-stub already sets up (sys.path is rooted
 # at the venv's site-packages by virtue of running .venv/bin/python).
 if [ -d "$INSTALL_DIR/skills" ]; then
-    as_hermes "$INSTALL_DIR/.venv/bin/python" "$INSTALL_DIR/tools/skills_sync.py" \
+    run_as_hermes "$INSTALL_DIR/.venv/bin/python" "$INSTALL_DIR/tools/skills_sync.py" \
         || echo "[stage2] Warning: skills_sync.py failed; continuing"
 fi
 
