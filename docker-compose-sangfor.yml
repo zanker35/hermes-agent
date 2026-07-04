@@ -60,11 +60,14 @@ services:
     image: hermes-agent:sangfor
     container_name: hermes-dashboard
     restart: unless-stopped
-    network_mode: host
+    ports:
+      - "127.0.0.1:9119:9119"
     depends_on:
       - gateway
     volumes:
       - ~/.hermes:/opt/data
+    env_file:
+      - ${HERMES_SANGFOR_DASHBOARD_ENV_FILE:-${HOME}/.hermes/sangfor-dashboard.env}
     environment:
       HERMES_UID: ${HERMES_UID:-10000}
       HERMES_GID: ${HERMES_GID:-10000}
@@ -76,4 +79,4 @@ services:
       all_proxy: ${HERMES_RUNTIME_PROXY:-http://192.168.65.254:7890}
       NO_PROXY: ${HERMES_NO_PROXY:-localhost,127.0.0.1,::1,host.docker.internal,.sangfor.com,.sangfor.org}
       no_proxy: ${HERMES_NO_PROXY:-localhost,127.0.0.1,::1,host.docker.internal,.sangfor.com,.sangfor.org}
-    command: ["dashboard", "--host", "127.0.0.1", "--port", "9119", "--no-open", "--insecure"]
+    command: ["dashboard", "--host", "0.0.0.0", "--port", "9119", "--no-open", "--insecure"]
