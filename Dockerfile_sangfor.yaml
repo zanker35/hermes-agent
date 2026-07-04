@@ -75,7 +75,7 @@ RUN chmod -R a+rX /opt/hermes && \
 
 # ---------- Python virtualenv ----------
 RUN uv venv && \
-    UV_NO_CONFIG=1 uv pip install --no-cache-dir -e ".[all]" && \
+    UV_NO_CONFIG=1 uv pip install --no-cache-dir -e ".[all,feishu]" && \
     ln -sf /opt/hermes/.venv/bin/hermes /usr/local/bin/hermes && \
     ln -sf /opt/hermes/.venv/bin/hermes-agent /usr/local/bin/hermes-agent && \
     ln -sf /opt/hermes/.venv/bin/hermes-acp /usr/local/bin/hermes-acp
